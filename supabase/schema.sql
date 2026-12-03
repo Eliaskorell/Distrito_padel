@@ -239,3 +239,24 @@ revoke execute on function disponibilidad(date), reservar(date, text, text, text
   mis_reservas(text, text), cancelar_reserva(text, text) from public;
 grant execute on function disponibilidad(date), reservar(date, text, text, text),
   mis_reservas(text, text), cancelar_reserva(text, text), es_admin() to anon, authenticated;
+
+-- ---------- Alta automática de administradores --------------------------
+-- Cualquier usuario creado con un mail de esta lista queda como admin del panel.
+create table if not exists admins_permitidos (email text primary key);
+alter table admins_permitidos enable row level security;
+insert into admins_permitidos values ('distritoadmin@gmail.com') on conflict do nothing;
+
+create or replace function public.alta_admin_automatica() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from admins_permitidos where email = lower(new.email)) then
+    insert into admins (user_id) values (new.id) on conflict do nothing;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.alta_admin_automatica() from public, anon, authenticated;
+
+drop trigger if exists al_crear_usuario on auth.users;
+create trigger al_crear_usuario after insert on auth.users
+  for each row execute function public.alta_admin_automatica();
