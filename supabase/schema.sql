@@ -4,7 +4,7 @@
 --  Turnos de 1h30, 3 canchas, la cancha se asigna al azar entre las libres.
 -- =====================================================================
 
-create extension if not exists btree_gist;
+create extension if not exists btree_gist with schema extensions;
 
 -- ---------- Tablas ----------------------------------------------------
 
