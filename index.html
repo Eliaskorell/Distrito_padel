@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distrito Pádel · Reservas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE: club de barrio, directo y rápido — reservar en 3 toques.
+   IDEA: la planilla del mostrador del club: horarios grandes a la izquierda, 3 casilleros (canchas) por turno.
+   PICTURE: la lista de turnos con las 3 canchas en miniatura; al confirmar, las 3 canchas vistas desde arriba con la tuya encendida.
+   COLOUR+TYPE: azul césped de cancha, blanco de las líneas, amarillo pelota como único acento; Barlow Condensed + Barlow.
+   LAYOUT: una columna tranquila: días → turnos → datos → confirmación; "Mi reserva" y el panel abajo/por hash. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f6f9,#0c1626);--panel:light-dark(#fff,#13213a);--ink:light-dark(#0f1b2d,#eef3fb);
+  --mut:light-dark(#5a6779,#9fb0c8);--line:light-dark(#dfe5ee,#243656);
+  --court:#1d5bb8;--court2:#164a97;--ball:#f2df3a;--ballink:#2a2500;--bad:light-dark(#b42318,#ff8a80);--ok:light-dark(#137a3f,#7fe0a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,16px)}
+button,input,select{font:inherit;font-size:16px}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.btn{min-height:48px;border:0;border-radius:12px;padding:0 22px;background:var(--ball);color:var(--ballink);font-weight:600}
+.btn.sec{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--court);color:#fff;position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:auto -10% -1px -10%;height:46px;background:var(--bg);border-radius:50% 50% 0 0/100% 100% 0 0}
+.top .wrap{position:relative;z-index:1;padding-top:18px;padding-bottom:64px}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font:700 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+.nav a{color:#fff;text-decoration:none;opacity:.9;padding:10px 4px}
+.nav a:hover{opacity:1;text-decoration:underline}
+.hero{margin-top:26px}
+.hero h1{font-size:clamp(36px,7vw,52px)}
+.hero p{margin:10px 0 0;color:#dbe7fb;max-width:52ch}
+.lines{position:absolute;right:-40px;top:10px;width:300px;opacity:.18;pointer-events:none}
+.demo{font-size:13px;color:#dbe7fb;margin-top:10px}
+</style>
+<header class="top">
+  <svg class="lines" viewBox="0 0 200 300" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="4"><rect x="10" y="10" width="180" height="280"/><line x1="10" y1="150" x2="190" y2="150"/><line x1="10" y1="80" x2="190" y2="80"/><line x1="10" y1="220" x2="190" y2="220"/><line x1="100" y1="80" x2="100" y2="220"/></g></svg>
+  <div class="wrap">
+    <nav class="nav">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="#f2df3a"/><path d="M5 7c5 3 5 9 0 12M21 7c-5 3-5 9 0 12" stroke="#2a2500" stroke-width="1.6" fill="none"/></svg><span id="clubNombre">Distrito Pádel</span></div>
+      <div><a href="#reservar">Reservar</a> · <a href="#mi-reserva">Mi reserva</a></div>
+    </nav>
+    <div class="hero" id="heroPublic">
+      <h1>Reservá tu cancha</h1>
+      <p>Turnos de 1 h 30 en Sunchales. Elegís día y horario, y te asignamos una de las 3 canchas que esté libre.</p>
+      <div class="demo" id="demoNote" hidden>Modo demo: las reservas que ves son de ejemplo y se borran al recargar.</div>
+    </div>
+  </div>
+</header>
+
+<style>
+main{padding-bottom:40px}
+.step{margin-top:28px}
+.step h2{font-size:28px;display:flex;align-items:baseline;gap:10px}
+.step h2 small{font:500 14px Barlow,sans-serif;color:var(--mut)}
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 2px 8px;margin:0 -2px}
+.day{flex:none;scroll-snap-align:start;width:70px;min-height:76px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:14px;display:grid;place-items:center;padding:8px 4px;line-height:1.1}
+.day b{font:700 26px "Barlow Condensed",sans-serif}
+.day span{font-size:13px;color:var(--mut)}
+.day[aria-pressed=true]{background:var(--court);border-color:var(--court);color:#fff}
+.day[aria-pressed=true] span{color:#dbe7fb}
+.slots{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line)}
+.slot{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);padding:12px 6px;min-height:64px}
+.slot:hover:not(:disabled){background:var(--panel)}
+.slot[aria-pressed=true]{background:var(--panel);box-shadow:inset 4px 0 0 var(--ball)}
+.slot .t{font:700 30px/1 "Barlow Condensed",sans-serif;white-space:nowrap;min-width:3.2ch}
+.slot .t small{display:block;font:500 13px Barlow,sans-serif;color:var(--mut);margin-top:3px}
+.slot .st{font-size:15px;color:var(--mut)}
+.slot .st.full{color:var(--bad)}
+.mini{display:flex;gap:4px}
+.mini i{width:14px;height:22px;border-radius:3px;background:var(--court);border:1.5px solid var(--court)}
+.mini i.off{background:transparent;border-color:var(--line)}
+.slot:disabled{cursor:default}.slot:disabled .t{color:var(--mut)}
+.empty{color:var(--mut);padding:18px 4px}
+</style>
+<main class="wrap" id="publico">
+  <section class="step" id="reservar">
+    <h2>1. Elegí el día</h2>
+    <div class="days" id="days" role="group" aria-label="Días disponibles"></div>
+    <h2 style="margin-top:18px">2. Elegí el horario <small id="diaLabel"></small></h2>
+    <ul class="slots" id="slots" aria-live="polite"></ul>
+  </section>
+
+<style>
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,28px);margin-top:22px}
+.form{display:grid;gap:14px;max-width:460px}
+label{display:grid;gap:6px;font-weight:500}
+input,select{min-height:48px;border:1.5px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg);color:var(--ink);width:100%}
+.hint{font-size:13px;color:var(--mut);font-weight:400}
+.err{color:var(--bad);font-weight:500;min-height:1.3em;margin:0}
+.resume{font:700 22px "Barlow Condensed",sans-serif;margin:0 0 4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+</style>
+  <section class="step" id="paso3" hidden>
+    <h2>3. Tus datos</h2>
+    <form class="card form" id="formReserva" novalidate>
+      <p class="resume" id="resumen"></p>
+      <label>Nombre y apellido<input id="fNombre" autocomplete="name" required maxlength="60"></label>
+      <label>Celular <span class="hint">Lo usás para ver o cancelar tu reserva.</span><input id="fCel" type="tel" inputmode="tel" autocomplete="tel" placeholder="3493 123456" required maxlength="20"></label>
+      <p class="err" id="errReserva" role="alert"></p>
+      <div class="row"><button class="btn" id="btnConfirmar">Confirmar reserva</button><button type="button" class="btn sec" id="btnCambiar">Cambiar horario</button></div>
+    </form>
+  </section>
+
+<style>
+.ok{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:center}
+.ok h3{font-size:34px}
+.code{font:700 34px "Barlow Condensed",sans-serif;letter-spacing:.08em;background:var(--ball);color:var(--ballink);display:inline-block;padding:2px 12px;border-radius:8px;margin:6px 0}
+.courts{width:100%;height:auto;display:block}
+.courts .c{transition:fill .5s,opacity .5s}
+@media(max-width:600px){.ok{grid-template-columns:1fr}}
+</style>
+  <section class="step" id="confirmado" hidden>
+    <div class="card ok">
+      <div>
+        <h3 id="okTitulo">¡Listo! Te toca la <span id="okCancha"></span></h3>
+        <p id="okCuando" style="margin:6px 0"></p>
+        <div>Código de reserva</div>
+        <div class="code" id="okCodigo"></div>
+        <p class="hint">Guardalo: con el código y tu celular podés cancelar.</p>
+        <div class="row" style="margin-top:12px"><button class="btn" id="btnOtra">Hacer otra reserva</button><a class="btn sec" id="okWa" hidden target="_blank" rel="noopener" style="display:inline-grid;place-items:center;text-decoration:none">Avisar por WhatsApp</a></div>
+      </div>
+      <svg class="courts" id="courtsSvg" viewBox="0 0 330 200" role="img" aria-label="Las 3 canchas, con la tuya resaltada"></svg>
+    </div>
+  </section>
+
+<style>
+.res{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+.res li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.res b{font:700 22px "Barlow Condensed",sans-serif}
+.foot{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:var(--mut);font-size:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.foot a{color:inherit}
+</style>
+  <section class="step" id="mi-reserva">
+    <h2>Mi reserva</h2>
+    <form class="card form" id="formBuscar" novalidate>
+      <label>Celular<input id="bCel" type="tel" inputmode="tel" autocomplete="tel" required></label>
+      <label>Nombre<input id="bNombre" autocomplete="given-name" required></label>
+      <p class="err" id="errBuscar" role="alert"></p>
+      <div><button class="btn">Buscar mis reservas</button></div>
+      <ul class="res" id="misRes"></ul>
+    </form>
+  </section>
+
+  <footer class="foot">
+    <span>Distrito Pádel · Sunchales, Santa Fe</span>
+    <span><a href="https://www.google.com/maps/search/?api=1&query=-30.9323948,-61.5464726">Cómo llegar</a> · <a href="#admin">Panel</a></span>
+  </footer>
+</main>
+
+<style>
+.adm{padding:24px 0 48px}
+.adm h2{font-size:32px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:16px 0}
+.bar label{min-width:170px}
+.grid{width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed}
+.grid th{font:700 18px "Barlow Condensed",sans-serif;text-align:left;padding:8px 6px;border-bottom:2px solid var(--line)}
+.grid th:first-child{width:74px}
+.grid td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}
+.grid td.h{font:700 22px "Barlow Condensed",sans-serif;padding-top:12px;white-space:nowrap}
+.cell{width:100%;min-height:58px;border-radius:10px;border:1.5px dashed var(--line);background:none;color:var(--mut);text-align:left;padding:6px 8px;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.cell.r{border:0;background:var(--court);color:#fff}
+.cell.b{border:0;background:repeating-linear-gradient(135deg,var(--line) 0 8px,transparent 8px 16px);color:var(--ink)}
+.cell b{display:block;font-weight:600}
+.stats{display:flex;gap:18px;flex-wrap:wrap;color:var(--mut);font-size:15px}
+.stats b{color:var(--ink);font:700 24px "Barlow Condensed",sans-serif;margin-right:4px}
+dialog{border:0;border-radius:18px;padding:22px;background:var(--panel);color:var(--ink);width:min(420px,92vw)}
+dialog::backdrop{background:rgba(5,12,25,.55)}
+details.cfg{margin-top:30px}
+details.cfg summary{font:700 24px "Barlow Condensed",sans-serif;cursor:pointer;padding:8px 0}
+.chk{display:flex;gap:16px;flex-wrap:wrap}
+.chk label{display:flex;align-items:center;gap:8px;font-weight:500}
+.chk input{width:22px;min-height:22px}
+@media(max-width:600px){.grid th:first-child{width:52px}.grid td.h{font-size:18px}.cell{font-size:12px;padding:5px}}
+</style>
+<section class="wrap adm" id="admin" hidden>
+  <div id="login" hidden>
+    <h2>Panel del club</h2>
+    <form class="card form" id="formLogin" novalidate>
+      <label>Email<input id="lMail" type="email" autocomplete="username"></label>
+      <label>Contraseña<input id="lPass" type="password" autocomplete="current-password"></label>
+      <p class="err" id="errLogin" role="alert"></p>
+      <div class="row"><button class="btn">Entrar</button><a href="#" class="btn sec" style="display:inline-grid;place-items:center;text-decoration:none">Volver</a></div>
+    </form>
+  </div>
+  <div id="panel" hidden>
+    <div class="row" style="justify-content:space-between"><h2>Agenda de canchas</h2><button class="btn sec" id="btnSalir">Salir</button></div>
+    <div class="bar">
+      <button class="btn sec" id="aPrev" aria-label="Día anterior">‹</button>
+      <label>Día<input type="date" id="aFecha"></label>
+      <button class="btn sec" id="aNext" aria-label="Día siguiente">›</button>
+      <button class="btn sec" id="aHoy">Hoy</button>
+    </div>
+    <div class="stats" id="aStats"></div>
+    <table class="grid" id="aGrid"></table>
+    <details class="cfg">
+      <summary>Configuración</summary>
+      <form class="card form" id="formCfg" novalidate style="max-width:none">
+        <label>Nombre del club<input id="cNombre"></label>
+        <label>WhatsApp del club <span class="hint">Con código de país, sin + ni espacios. Ej: 5493493123456</span><input id="cWa" inputmode="numeric"></label>
+        <label>Horarios de inicio <span class="hint">Separados por coma. Ej: 08:00, 09:30, 11:00</span><input id="cHor"></label>
+        <div class="row">
+          <label style="flex:1">Duración (min)<input id="cDur" type="number" min="30" step="15"></label>
+          <label style="flex:1">Días para adelante<input id="cDias" type="number" min="1"></label>
+          <label style="flex:1">Cancelar hasta (h antes)<input id="cHs" type="number" min="0"></label>
+        </div>
+        <div><div style="font-weight:500;margin-bottom:6px">Canchas habilitadas</div><div class="chk" id="cCanchas"></div></div>
+        <p class="err" id="errCfg" role="alert"></p>
+        <div><button class="btn">Guardar configuración</button></div>
+      </form>
+    </details>
+  </div>
+</section>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm" class="form" novalidate></form>
+</dialog>
+
+<script>
+/* ========= CONFIGURACIÓN =========
+   Pegá acá los datos de tu proyecto de Supabase (Settings → API).
+   Si quedan vacíos, la página funciona en MODO DEMO con datos de ejemplo. */
+const SUPABASE_URL = '';
+const SUPABASE_ANON_KEY = '';
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate()+n); return ymd(d); };
+const DIAS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const DIAS_L = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const largo = s => { const d = parseYmd(s); return `${DIAS_L[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`; };
+const sumaMin = (h, m) => { const [a,b] = h.split(':').map(Number); const t = (a*60+b+m) % 1440; return `${pad(Math.floor(t/60))}:${pad(t%60)}`; };
+const soloDig = s => String(s||'').replace(/\D/g, '');
+const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+const AR = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Argentina/Buenos_Aires', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+const arParts = iso => { const p = Object.fromEntries(AR.formatToParts(new Date(iso)).map(x => [x.type, x.value])); return {fecha:`${p.year}-${p.month}-${p.day}`, hora:`${p.hour}:${p.minute}`}; };
+const ahoraAR = () => arParts(new Date().toISOString());
+const isoAR = (f, h) => `${f}T${h}:00-03:00`;
+
+/* ========= BACKEND DEMO (en memoria) ========= */
+function demoApi() {
+  const cfg = {nombre:'Distrito Pádel', whatsapp:'', duracion:90, horarios:['08:00','09:30','11:00','12:30','14:00','15:30','17:00','18:30','20:00','21:30','23:00'], dias:14, horasCancel:3};
+  const canchas = [{id:1,nombre:'Cancha 1',activa:true},{id:2,nombre:'Cancha 2',activa:true},{id:3,nombre:'Cancha 3',activa:true}];
+  let res = [], seq = 1, seed = 7;
+  const rnd = () => (seed = (seed*9301+49297) % 233280) / 233280;
+  const nombres = ['Martín Gómez','Lucía Ferrero','Nico Bertolotti','Sofi Rinaldi','Juampi Costa','Agus Peretti','Fede Mansilla','Caro Vietto'];
+  const hoy = ahoraAR().fecha;
+  for (let d = 0; d < 7; d++) for (const h of cfg.horarios) for (const c of canchas) {
+    const peso = h >= '17:00' ? .62 : .22;
+    if (rnd() < peso) res.push({id:seq++, codigo:Math.floor(rnd()*0xffffff).toString(16).toUpperCase().padStart(6,'0'), cancha_id:c.id, fecha:addDays(hoy,d), hora:h, nombre:nombres[Math.floor(rnd()*8)], celular:'3493'+Math.floor(100000+rnd()*899999), tipo:'reserva', estado:'confirmada'});
+  }
+  const libres = (f, h) => canchas.filter(c => c.activa && !res.some(r => r.estado==='confirmada' && r.fecha===f && r.hora===h && r.cancha_id===c.id));
+  const nom = id => canchas.find(c => c.id===id).nombre;
+  const err = m => { throw new Error(m); };
+  const wait = v => new Promise(r => setTimeout(() => r(v), 220));
+  return {
+    demo: true,
+    config: async () => wait({...cfg, horarios:[...cfg.horarios]}),
+    canchas: async () => wait(canchas.map(c => ({...c}))),
+    disponibilidad: async f => wait(cfg.horarios.map(h => ({hora:h, libres:libres(f,h).length}))),
+    reservar: async (f, h, nombre, cel) => {
+      cel = soloDig(cel); nombre = nombre.trim();
+      if (nombre.length < 2) err('Poné tu nombre');
+      if (cel.length < 8) err('El celular no es válido');
+      const a = ahoraAR(); if (f < a.fecha || (f === a.fecha && h <= a.hora)) err('Ese horario ya pasó');
+      if (res.some(r => r.estado==='confirmada' && r.celular===cel && r.fecha===f && r.hora===h)) err('Ya tenés una reserva en ese horario');
+      const l = libres(f, h); if (!l.length) err('No quedan canchas libres en ese horario');
+      const c = l[Math.floor(Math.random()*l.length)];
+      const r = {id:seq++, codigo:Math.floor(Math.random()*0xffffff).toString(16).toUpperCase().padStart(6,'0'), cancha_id:c.id, fecha:f, hora:h, nombre, celular:cel, tipo:'reserva', estado:'confirmada'};
+      res.push(r); return wait({codigo:r.codigo, cancha_id:c.id, cancha:c.nombre, fecha:f, hora:h});
+    },
+    misReservas: async (cel, nombre) => {
+      cel = soloDig(cel); const n = norm(nombre); if (n.length < 2) return wait([]);
+      const a = ahoraAR();
+      return wait(res.filter(r => r.estado==='confirmada' && r.tipo==='reserva' && r.celular===cel && norm(r.nombre).startsWith(n) && (r.fecha > a.fecha || (r.fecha===a.fecha && sumaMin(r.hora,cfg.duracion) > a.hora)))
+        .sort((x,y) => (x.fecha+x.hora).localeCompare(y.fecha+y.hora)).map(r => ({codigo:r.codigo, cancha:nom(r.cancha_id), fecha:r.fecha, hora:r.hora})));
+    },
+    cancelar: async (codigo, cel) => {
+      const r = res.find(r => r.codigo===codigo && r.celular===soloDig(cel) && r.estado==='confirmada');
+      if (!r) err('No encontramos esa reserva');
+      if (new Date(isoAR(r.fecha, r.hora)) - Date.now() < cfg.horasCancel*3600e3) err(`Falta menos de ${cfg.horasCancel} h: para cancelar escribinos por WhatsApp`);
+      r.estado = 'cancelada'; return wait(true);
+    },
+    login: async () => wait(true), logout: async () => true, sesion: async () => false,
+    adminDia: async f => wait(res.filter(r => r.estado==='confirmada' && r.fecha===f).map(r => ({...r}))),
+    adminCrear: async ({fecha, hora, cancha_id, nombre, celular, tipo}) => {
+      if (res.some(r => r.estado==='confirmada' && r.fecha===fecha && r.hora===hora && r.cancha_id===cancha_id)) err('Esa cancha ya está ocupada en ese horario');
+      res.push({id:seq++, codigo:Math.floor(Math.random()*0xffffff).toString(16).toUpperCase().padStart(6,'0'), cancha_id, fecha, hora, nombre, celular:soloDig(celular), tipo, estado:'confirmada'}); return wait(true);
+    },
+    adminCancelar: async id => { const r = res.find(r => r.id===id); if (r) r.estado = 'cancelada'; return wait(true); },
+    guardarConfig: async (c, act) => { Object.assign(cfg, c); canchas.forEach(x => x.activa = act.includes(x.id)); return wait(true); }
+  };
+}
+
+/* ========= BACKEND SUPABASE ========= */
+function supaApi(sb) {
+  const chk = ({data, error}) => { if (error) throw new Error(limpio(error.message)); return data; };
+  const limpio = m => /sin_superposicion|exclusion/.test(m) ? 'Esa cancha ya está ocupada en ese horario' : m;
+  let cfgCache = null;
+  return {
+    demo: false,
+    config: async () => { const d = chk(await sb.from('config').select('*').eq('id',1).single());
+      return cfgCache = {nombre:d.nombre, whatsapp:d.whatsapp, duracion:d.duracion_min, horarios:d.horarios.map(h => h.slice(0,5)), dias:d.dias_anticipacion, horasCancel:d.horas_cancelacion}; },
+    canchas: async () => chk(await sb.from('canchas').select('*').order('id')),
+    disponibilidad: async f => chk(await sb.rpc('disponibilidad', {p_fecha:f})),
+    reservar: async (f, h, nombre, cel) => chk(await sb.rpc('reservar', {p_fecha:f, p_hora:h, p_nombre:nombre, p_celular:cel}))[0],
+    misReservas: async (cel, nombre) => chk(await sb.rpc('mis_reservas', {p_celular:cel, p_nombre:nombre})),
+    cancelar: async (codigo, cel) => chk(await sb.rpc('cancelar_reserva', {p_codigo:codigo, p_celular:cel})),
+    login: async (email, password) => { chk(await sb.auth.signInWithPassword({email, password}));
+      if (!chk(await sb.rpc('es_admin'))) { await sb.auth.signOut(); throw new Error('Ese usuario no es administrador'); } return true; },
+    logout: async () => sb.auth.signOut(),
+    sesion: async () => { const {data} = await sb.auth.getSession(); return !!data.session && !!chk(await sb.rpc('es_admin')); },
+    adminDia: async f => chk(await sb.from('reservas').select('*').eq('estado','confirmada').gte('inicio', isoAR(f,'00:00')).lt('inicio', isoAR(addDays(f,1),'00:00')))
+      .map(r => ({...r, ...arParts(r.inicio)})),
+    adminCrear: async ({fecha, hora, cancha_id, nombre, celular, tipo}) => {
+      const ini = new Date(isoAR(fecha, hora)); const fin = new Date(ini.getTime() + (cfgCache?.duracion || 90)*60e3);
+      return chk(await sb.from('reservas').insert({cancha_id, inicio:ini.toISOString(), fin:fin.toISOString(), nombre, celular:soloDig(celular), tipo})); },
+    adminCancelar: async id => chk(await sb.from('reservas').update({estado:'cancelada'}).eq('id', id)),
+    guardarConfig: async (c, act) => {
+      chk(await sb.from('config').update({nombre:c.nombre, whatsapp:c.whatsapp, duracion_min:c.duracion, horarios:c.horarios, dias_anticipacion:c.dias, horas_cancelacion:c.horasCancel}).eq('id',1));
+      for (const id of [1,2,3]) chk(await sb.from('canchas').update({activa:act.includes(id)}).eq('id', id));
+      return true; }
+  };
+}
+
+function cargarSupabase() {
+  return new Promise((ok, mal) => { const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+    s.onload = () => ok(window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)); s.onerror = mal; document.head.appendChild(s); });
+}
+
+/* ========= APP PÚBLICA ========= */
+let api, cfg, fechaSel, horaSel, ultimaCancha = 0;
+
+function pintarDias() {
+  const hoy = ahoraAR().fecha;
+  $('#days').innerHTML = Array.from({length: cfg.dias + 1}, (_, i) => {
+    const f = addDays(hoy, i), d = parseYmd(f);
+    return `<button class="day" data-f="${f}" aria-pressed="${f===fechaSel}"><span>${i===0?'Hoy':i===1?'Mañana':DIAS[d.getDay()]}</span><b>${d.getDate()}</b><span>${MESES[d.getMonth()]}</span></button>`;
+  }).join('');
+}
+
+async function pintarSlots() {
+  $('#diaLabel').textContent = largo(fechaSel);
+  $('#slots').innerHTML = '<li class="empty">Cargando horarios…</li>';
+  try {
+    const disp = await api.disponibilidad(fechaSel), a = ahoraAR(), tot = cfg.canchasActivas;
+    if (!disp.length) { $('#slots').innerHTML = '<li class="empty">No hay horarios cargados.</li>'; return; }
+    $('#slots').innerHTML = disp.map(({hora, libres}) => {
+      const paso = fechaSel === a.fecha && hora <= a.hora, full = libres === 0;
+      const st = paso ? 'Ya pasó' : full ? 'Completo' : libres === 1 ? 'Queda 1 cancha' : `Quedan ${libres} canchas`;
+      const mini = Array.from({length: tot}, (_, i) => `<i class="${i < tot - libres ? '' : 'off'}"></i>`).join('');
+      return `<li><button class="slot" data-h="${esc(hora)}" aria-pressed="${hora===horaSel}" ${paso||full?'disabled':''}>
+        <span class="t">${esc(hora)}<small>a ${sumaMin(hora, cfg.duracion)}</small></span>
+        <span class="st ${full&&!paso?'full':''}">${st}</span><span class="mini" aria-hidden="true">${mini}</span></button></li>`;
+    }).join('');
+  } catch (e) { $('#slots').innerHTML = `<li class="empty">No pudimos cargar los horarios: ${esc(e.message)}</li>`; }
+}
+
+function elegirHora(h) {
+  horaSel = h;
+  document.querySelectorAll('.slot').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === h));
+  $('#resumen').textContent = `${largo(fechaSel)} · ${h} a ${sumaMin(h, cfg.duracion)}`;
+  $('#errReserva').textContent = '';
+  $('#paso3').hidden = false; $('#confirmado').hidden = true;
+  $('#paso3').scrollIntoView({behavior:'smooth', block:'start'});
+  setTimeout(() => $('#fNombre').focus({preventScroll:true}), 300);
+}
+
+function dibujarCanchas(sel) {
+  const w = 96, gap = 15, s = $('#courtsSvg');
+  s.innerHTML = [1,2,3].map((n, i) => { const x = 6 + i*(w+gap), on = n === sel;
+    return `<g transform="translate(${x},14)">
+      <rect class="c" width="${w}" height="166" rx="6" fill="${on?'#1d5bb8':'var(--line)'}" opacity="${on?1:.6}"/>
+      <g stroke="#fff" stroke-width="2" fill="none" opacity="${on?.95:.6}"><rect x="6" y="6" width="${w-12}" height="154"/><line x1="6" y1="83" x2="${w-6}" y2="83" stroke-width="3"/><line x1="6" y1="40" x2="${w-6}" y2="40"/><line x1="6" y1="126" x2="${w-6}" y2="126"/><line x1="${w/2}" y1="40" x2="${w/2}" y2="126"/></g>
+      ${on?`<circle cx="${w*.68}" cy="58" r="7" fill="#f2df3a" stroke="#2a2500" stroke-width="1.2"/>`:''}
+      <text x="${w/2}" y="${on?-2:-2}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="14" fill="${on?'var(--ink)':'var(--mut)'}">${n}</text></g>`; }).join('');
+}
+
+async function confirmar(ev) {
+  ev.preventDefault();
+  const btn = $('#btnConfirmar'), nombre = $('#fNombre').value.trim(), cel = $('#fCel').value;
+  if (nombre.length < 2) return $('#errReserva').textContent = 'Poné tu nombre y apellido.';
+  if (soloDig(cel).length < 8) return $('#errReserva').textContent = 'Revisá el celular (mínimo 8 números).';
+  btn.disabled = true; btn.textContent = 'Asignando cancha…'; $('#errReserva').textContent = '';
+  try {
+    const r = await api.reservar(fechaSel, horaSel, nombre, cel);
+    try { localStorage.setItem('dp_datos', JSON.stringify({nombre, cel})); } catch {}
+    $('#okCancha').textContent = r.cancha;
+    $('#okCuando').textContent = `${largo(r.fecha)} · ${r.hora} a ${sumaMin(r.hora, cfg.duracion)}`;
+    $('#okCodigo').textContent = r.codigo;
+    if (cfg.whatsapp) { const t = `Hola! Reservé en ${cfg.nombre}: ${largo(r.fecha)} ${r.hora} hs, ${r.cancha}. Código ${r.codigo}. A nombre de ${nombre}.`;
+      $('#okWa').href = `https://wa.me/${soloDig(cfg.whatsapp)}?text=${encodeURIComponent(t)}`; $('#okWa').hidden = false; }
+    $('#paso3').hidden = true; $('#confirmado').hidden = false;
+    dibujarCanchas(0); requestAnimationFrame(() => setTimeout(() => dibujarCanchas(r.cancha_id), 120));
+    $('#confirmado').scrollIntoView({behavior:'smooth', block:'start'});
+    horaSel = null; pintarSlots();
+  } catch (e) { $('#errReserva').textContent = e.message; pintarSlots(); }
+  finally { btn.disabled = false; btn.textContent = 'Confirmar reserva'; }
+}
+
+async function buscar(ev) {
+  ev?.preventDefault();
+  const cel = $('#bCel').value, nom = $('#bNombre').value, ul = $('#misRes');
+  $('#errBuscar').textContent = '';
+  if (soloDig(cel).length < 8 || nom.trim().length < 2) { $('#errBuscar').textContent = 'Completá celular y nombre.'; return; }
+  ul.innerHTML = '<li>Buscando…</li>';
+  try {
+    const l = await api.misReservas(cel, nom);
+    ul.innerHTML = l.length ? l.map(r => `<li><span><b>${esc(r.hora)} · ${esc(r.cancha)}</b><br>${esc(largo(r.fecha))} · código ${esc(r.codigo)}</span>
+      <button type="button" class="btn sec" data-cancel="${esc(r.codigo)}">Cancelar</button></li>`).join('') : '<li>No tenés reservas próximas con esos datos.</li>';
+  } catch (e) { ul.innerHTML = ''; $('#errBuscar').textContent = e.message; }
+}
+
+async function cancelarPublico(codigo, btn) {
+  if (btn.dataset.ok !== '1') { btn.dataset.ok = '1'; btn.textContent = '¿Seguro? Tocá de nuevo'; return; }
+  btn.disabled = true;
+  try { await api.cancelar(codigo, $('#bCel').value); await buscar(); pintarSlots(); }
+  catch (e) { $('#errBuscar').textContent = e.message; btn.disabled = false; btn.textContent = 'Cancelar'; btn.dataset.ok = ''; }
+}
+
+/* ========= PANEL ADMIN ========= */
+let aFecha, aRes = [], aCanchas = [];
+
+async function pintarAgenda() {
+  $('#aFecha').value = aFecha;
+  $('#aGrid').innerHTML = '<tr><td>Cargando…</td></tr>';
+  try {
+    [aRes, aCanchas] = await Promise.all([api.adminDia(aFecha), api.canchas()]);
+    const act = aCanchas.filter(c => c.activa);
+    const total = cfg.horarios.length * act.length, ocup = aRes.filter(r => r.tipo === 'reserva').length;
+    $('#aStats').innerHTML = `<span><b>${ocup}</b>reservas</span><span><b>${Math.max(total - aRes.length, 0)}</b>turnos libres</span><span><b>${total ? Math.round(aRes.length/total*100) : 0}%</b>ocupación</span>`;
+    $('#aGrid').innerHTML = `<thead><tr><th>Hora</th>${act.map(c => `<th>${esc(c.nombre)}</th>`).join('')}</tr></thead><tbody>` +
+      cfg.horarios.map(h => `<tr><td class="h">${esc(h)}</td>${act.map(c => { const r = aRes.find(x => x.hora === h && x.cancha_id === c.id);
+        return `<td>${r ? `<button class="cell ${r.tipo==='bloqueo'?'b':'r'}" data-id="${esc(r.id)}"><b>${esc(r.nombre)}</b>${r.tipo==='bloqueo'?'Bloqueado':esc(r.celular)}</button>`
+          : `<button class="cell" data-h="${esc(h)}" data-c="${c.id}">+ Libre</button>`}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+  } catch (e) { $('#aGrid').innerHTML = `<tr><td class="err">${esc(e.message)}</td></tr>`; }
+}
+
+function dialogo(html, onSubmit) {
+  const f = $('#dlgForm'); f.innerHTML = html; $('#dlg').showModal();
+  f.onsubmit = async ev => { const v = ev.submitter?.value; if (v === 'x') return; ev.preventDefault();
+    const e = f.querySelector('.err'); try { await onSubmit(v, f); $('#dlg').close(); pintarAgenda(); } catch (er) { if (e) e.textContent = er.message; } };
+}
+
+function celdaLibre(h, cid) {
+  const c = aCanchas.find(x => x.id === cid);
+  dialogo(`<h3 style="font-size:26px">${esc(c.nombre)} · ${esc(h)}</h3><p class="hint" style="margin:0">${esc(largo(aFecha))}</p>
+    <label>Tipo<select name="tipo"><option value="reserva">Reserva (llamó / pasó por el club)</option><option value="bloqueo">Bloquear (clase, torneo, mantenimiento)</option></select></label>
+    <label>Nombre o motivo<input name="nombre" required></label><label>Celular <span class="hint">opcional en bloqueos</span><input name="cel" type="tel"></label>
+    <p class="err"></p><div class="row"><button class="btn" value="ok">Guardar</button><button class="btn sec" value="x" formnovalidate>Cerrar</button></div>`,
+    async (v, f) => { const nombre = f.nombre.value.trim(); if (nombre.length < 2) throw new Error('Completá el nombre o motivo');
+      await api.adminCrear({fecha:aFecha, hora:h, cancha_id:cid, nombre, celular:f.cel.value, tipo:f.tipo.value}); });
+}
+
+function celdaOcupada(id) {
+  const r = aRes.find(x => String(x.id) === String(id)), c = aCanchas.find(x => x.id === r.cancha_id);
+  const wa = soloDig(r.celular);
+  dialogo(`<h3 style="font-size:26px">${esc(r.nombre)}</h3>
+    <p style="margin:0">${esc(c.nombre)} · ${esc(r.hora)} a ${esc(sumaMin(r.hora, cfg.duracion))}<br>${esc(largo(aFecha))}</p>
+    ${r.tipo==='reserva'?`<p style="margin:0">Celular: ${esc(r.celular)} · código <b>${esc(r.codigo)}</b>${wa?`<br><a href="https://wa.me/549${esc(wa)}">Escribirle por WhatsApp</a>`:''}</p>`:'<p style="margin:0">Turno bloqueado</p>'}
+    <p class="err"></p><div class="row"><button class="btn" value="del" style="background:var(--bad);color:#fff">${r.tipo==='bloqueo'?'Desbloquear':'Cancelar reserva'}</button><button class="btn sec" value="x" formnovalidate>Cerrar</button></div>`,
+    async () => api.adminCancelar(r.id));
+}
+
+async function pintarCfg() {
+  $('#cNombre').value = cfg.nombre; $('#cWa').value = cfg.whatsapp; $('#cHor').value = cfg.horarios.join(', ');
+  $('#cDur').value = cfg.duracion; $('#cDias').value = cfg.dias; $('#cHs').value = cfg.horasCancel;
+  $('#cCanchas').innerHTML = aCanchas.map(c => `<label><input type="checkbox" value="${c.id}" ${c.activa?'checked':''}> ${esc(c.nombre)}</label>`).join('');
+}
+
+async function guardarCfg(ev) {
+  ev.preventDefault(); $('#errCfg').textContent = '';
+  try {
+  const hor = $('#cHor').value.split(',').map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(\d{1,2})[:.](\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) throw new Error(`Horario inválido: ${s}`); return `${pad(+m[1])}:${m[2]}`; });
+    if (!hor.length) throw new Error('Cargá al menos un horario');
+    const act = [...document.querySelectorAll('#cCanchas input:checked')].map(i => +i.value);
+    await api.guardarConfig({nombre:$('#cNombre').value.trim() || 'Distrito Pádel', whatsapp:soloDig($('#cWa').value), horarios:[...new Set(hor)].sort(), duracion:+$('#cDur').value || 90, dias:+$('#cDias').value || 14, horasCancel:+$('#cHs').value || 0}, act);
+    await recargarCfg(); $('#errCfg').textContent = '✓ Guardado'; pintarAgenda(); pintarDias(); pintarSlots();
+  } catch (e) { $('#errCfg').textContent = e.message; }
+}
+
+async function recargarCfg() {
+  cfg = await api.config(); const cs = await api.canchas(); aCanchas = cs;
+  cfg.canchasActivas = cs.filter(c => c.activa).length;
+  $('#clubNombre').textContent = cfg.nombre;
+}
+
+async function ruta() {
+  const adm = location.hash === '#admin';
+  $('#publico').hidden = adm; $('#heroPublic').hidden = adm; $('#admin').hidden = !adm;
+  if (!adm) return;
+  const ok = api.demo ? sessionAdmin : await api.sesion().catch(() => false);
+  $('#login').hidden = ok; $('#panel').hidden = !ok;
+  if (ok) { aFecha = aFecha || ahoraAR().fecha; await pintarAgenda(); pintarCfg(); }
+}
+let sessionAdmin = false;
+
+/* ========= INICIO ========= */
+async function iniciar() {
+  try { api = SUPABASE_URL ? supaApi(await cargarSupabase()) : demoApi(); }
+  catch { $('#slots').innerHTML = '<li class="empty">No se pudo conectar con el servidor.</li>'; return; }
+  $('#demoNote').hidden = !api.demo;
+  try { await recargarCfg(); } catch (e) { $('#slots').innerHTML = `<li class="empty">${esc(e.message)}</li>`; return; }
+  fechaSel = ahoraAR().fecha;
+  try { const d = JSON.parse(localStorage.getItem('dp_datos') || 'null'); if (d) { $('#fNombre').value = d.nombre; $('#fCel').value = d.cel; $('#bNombre').value = d.nombre.split(' ')[0]; $('#bCel').value = d.cel; } } catch {}
+  pintarDias(); pintarSlots(); ruta();
+}
+
+$('#days').addEventListener('click', e => { const b = e.target.closest('.day'); if (!b) return;
+  fechaSel = b.dataset.f; horaSel = null; $('#paso3').hidden = true;
+  document.querySelectorAll('.day').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarSlots(); });
+$('#slots').addEventListener('click', e => { const b = e.target.closest('.slot'); if (b && !b.disabled) elegirHora(b.dataset.h); });
+$('#formReserva').addEventListener('submit', confirmar);
+$('#btnCambiar').addEventListener('click', () => { horaSel = null; $('#paso3').hidden = true; pintarSlots(); $('#reservar').scrollIntoView({behavior:'smooth'}); });
+$('#btnOtra').addEventListener('click', () => { $('#confirmado').hidden = true; $('#reservar').scrollIntoView({behavior:'smooth'}); });
+$('#formBuscar').addEventListener('submit', buscar);
+$('#misRes').addEventListener('click', e => { const b = e.target.closest('[data-cancel]'); if (b) cancelarPublico(b.dataset.cancel, b); });
+$('#formLogin').addEventListener('submit', async e => { e.preventDefault(); $('#errLogin').textContent = '';
+  try { if (api.demo) sessionAdmin = true; else await api.login($('#lMail').value, $('#lPass').value); ruta(); } catch (er) { $('#errLogin').textContent = er.message; } });
+$('#btnSalir').addEventListener('click', async () => { sessionAdmin = false; await api.logout(); location.hash = ''; });
+$('#aFecha').addEventListener('change', e => { if (e.target.value) { aFecha = e.target.value; pintarAgenda(); } });
+$('#aPrev').addEventListener('click', () => { aFecha = addDays(aFecha, -1); pintarAgenda(); });
+$('#aNext').addEventListener('click', () => { aFecha = addDays(aFecha, 1); pintarAgenda(); });
+$('#aHoy').addEventListener('click', () => { aFecha = ahoraAR().fecha; pintarAgenda(); });
+$('#aGrid').addEventListener('click', e => { const b = e.target.closest('.cell'); if (!b) return; b.dataset.id ? celdaOcupada(b.dataset.id) : celdaLibre(b.dataset.h, +b.dataset.c); });
+$('#formCfg').addEventListener('submit', guardarCfg);
+addEventListener('hashchange', ruta);
+iniciar();
+}
+</script>
+</body>
+</html>
