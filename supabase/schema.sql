@@ -191,6 +191,24 @@ begin
 end;
 $$;
 
+create or replace function norm_txt(t text) returns text
+language sql immutable set search_path = public as $$
+  select translate(lower(trim(coalesce(t, ''))), 'áéíóúüñàèìòù', 'aeiouunaeiou');
+$$;
+
+-- Cada palabra buscada tiene que coincidir con el comienzo de alguna palabra
+-- del nombre guardado, en cualquier orden ("Korell Elías" encuentra "Elías Korell").
+create or replace function nombre_coincide(guardado text, buscado text) returns boolean
+language sql immutable set search_path = public as $$
+  select length(norm_txt(buscado)) >= 2
+     and not exists (
+       select 1 from unnest(regexp_split_to_array(norm_txt(buscado), '\s+')) w
+       where w <> ''
+         and not exists (
+           select 1 from unnest(regexp_split_to_array(norm_txt(guardado), '\s+')) n
+           where n like w || '%'));
+$$;
+
 -- Próximas reservas de una persona (celular + nombre)
 create or replace function mis_reservas(p_celular text, p_nombre text)
 returns table (codigo text, cancha text, fecha text, hora text)
@@ -203,9 +221,7 @@ language sql stable security definer set search_path = public as $$
     and r.tipo = 'reserva'
     and r.estado = 'confirmada'
     and r.fin > now()
-    and translate(lower(r.nombre), 'áéíóúüñ', 'aeiouun')
-        like translate(lower(trim(coalesce(p_nombre, ''))), 'áéíóúüñ', 'aeiouun') || '%'
-    and length(trim(coalesce(p_nombre, ''))) >= 2
+    and nombre_coincide(r.nombre, p_nombre)
   order by r.inicio;
 $$;
 

@@ -315,6 +315,7 @@ const largo = s => { const d = parseYmd(s); return `${DIAS_L[d.getDay()]} ${d.ge
 const sumaMin = (h, m) => { const [a,b] = h.split(':').map(Number); const t = (a*60+b+m) % 1440; return `${pad(Math.floor(t/60))}:${pad(t%60)}`; };
 const soloDig = s => String(s||'').replace(/\D/g, '');
 const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+const coincide = (guardado, buscado) => { const g = norm(guardado).split(/\s+/); return norm(buscado).split(/\s+/).filter(Boolean).every(w => g.some(x => x.startsWith(w))); };
 const AR = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Argentina/Buenos_Aires', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 const arParts = iso => { const p = Object.fromEntries(AR.formatToParts(new Date(iso)).map(x => [x.type, x.value])); return {fecha:`${p.year}-${p.month}-${p.day}`, hora:`${p.hour}:${p.minute}`}; };
 const ahoraAR = () => arParts(new Date().toISOString());
@@ -355,7 +356,7 @@ function demoApi() {
     misReservas: async (cel, nombre) => {
       cel = soloDig(cel); const n = norm(nombre); if (n.length < 2) return wait([]);
       const a = ahoraAR();
-      return wait(res.filter(r => r.estado==='confirmada' && r.tipo==='reserva' && r.celular===cel && norm(r.nombre).startsWith(n) && (r.fecha > a.fecha || (r.fecha===a.fecha && sumaMin(r.hora,cfg.duracion) > a.hora)))
+      return wait(res.filter(r => r.estado==='confirmada' && r.tipo==='reserva' && r.celular===cel && coincide(r.nombre, n) && (r.fecha > a.fecha || (r.fecha===a.fecha && sumaMin(r.hora,cfg.duracion) > a.hora)))
         .sort((x,y) => (x.fecha+x.hora).localeCompare(y.fecha+y.hora)).map(r => ({codigo:r.codigo, cancha:nom(r.cancha_id), fecha:r.fecha, hora:r.hora})));
     },
     cancelar: async (codigo, cel) => {
