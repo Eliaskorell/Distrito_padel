@@ -14,7 +14,7 @@ Stack: HTML + JS (un solo `index.html`) · Supabase (base, funciones, login del 
 - **Mi reserva**: buscás con celular + nombre y podés cancelar (hasta X horas antes, configurable).
 
 **Panel** (`/#admin`)
-- Login con usuario de Supabase (solo los que estén en la tabla `admins`).
+- Se entra desde `/admin` (no hay link visible para los clientes). Login con usuario de Supabase (solo los que estén en la tabla `admins`).
 - Agenda por día: grilla horarios × canchas, con ocupación.
 - Tocar un turno libre: cargar una reserva a mano (los que llaman) o **bloquear** la cancha (clases, torneos, mantenimiento).
 - Tocar uno ocupado: ver datos, escribirle por WhatsApp, cancelar/desbloquear.
